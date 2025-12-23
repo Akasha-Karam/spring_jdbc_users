@@ -1,9 +1,5 @@
 package com.example.acessdades.ra2.ac1.repository;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -11,13 +7,19 @@ import org.springframework.stereotype.Repository;
 
 import com.example.acessdades.ra2.ac1.model.User;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.List;
+
+
 @Repository
 public class UserRepository {
-    
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    
-    private static final class UsuariRowMapper implements RowMapper<User> {
+
+    private static final class UserRowMapper implements RowMapper<User> {
         @Override
         public User mapRow(ResultSet rs, int rowNum) throws SQLException {
             User user = new User();
@@ -26,46 +28,58 @@ public class UserRepository {
             user.setDescription(rs.getString("description"));
             user.setEmail(rs.getString("email"));
             user.setPassword(rs.getString("password"));
-            user.setUltimAcces(rs.getTimestamp("ultimAcces"));
-            user.setDataCreated(rs.getTimestamp("dataCreated"));
-            user.setDataUpdated(rs.getTimestamp("dataUpdated"));
+            user.setUltimAcces(rs.getTimestamp("ultim_acces"));  
+            user.setDataCreated(rs.getTimestamp("data_created"));  
+            user.setDataUpdated(rs.getTimestamp("data_updated"));  
             return user;
         }
     }
-    
-    public int insertUser(User user){
-        String sql = "INSERT INTO users (name, description, email, password, ultimAcces, dataCreated, dataUpdated) VALUES (?, ?, ?, ?, ?, NOW(), NOW())";
-        return jdbcTemplate.update(sql, user.getName(), user.getDescription(), user.getEmail(), user.getPassword(), user.getUltimAcces());
-    }
 
-    public List<User> findAll() {
-        String sql = "SELECT * FROM users";
-        return jdbcTemplate.query(sql, new UsuariRowMapper());
-    }
-
-    public List<User> findUserById(long id) {
-        String sql = "SELECT * FROM users WHERE id = ?";
-        return jdbcTemplate.query(sql, new UsuariRowMapper(), id);
-    }
-    
-    public int update(Long id, User usuari) {
-        String sql = "UPDATE users SET name = ?, description = ?, email = ?, password = ?, ultimAcces = ?, dataUpdated = NOW() WHERE id = ?";
+    public int insertUser(User user) {
+        String sql = "INSERT INTO users (name, description, email, password, data_created, data_updated) VALUES (?, ?, ?, ?, ?, ?)";
         return jdbcTemplate.update(sql,
-                usuari.getName(),
-                usuari.getDescription(),
-                usuari.getEmail(),
-                usuari.getPassword(),
-                usuari.getUltimAcces(),
-                id);
+                user.getName(),
+                user.getDescription(),
+                user.getEmail(),
+                user.getPassword(),
+                user.getDataCreated(),
+                user.getDataUpdated());
     }
 
-    public int updateUserName(long id, String newName){
-        String sql = "UPDATE users SET name = ?, dataUpdated = NOW() WHERE id = ?";
-        return jdbcTemplate.update(sql, newName, id);
+    public List<User> getAllUsers() {
+        String selectSql = "SELECT * FROM users ORDER BY id";
+        return jdbcTemplate.query(selectSql, new UserRowMapper());
     }
 
-    public int delete(Long id){
+    public User getUserById(long userId) {
+        String selectSql = "SELECT * FROM users WHERE id = ?";
+        List<User> users = jdbcTemplate.query(selectSql, new UserRowMapper(), userId);
+        
+        return users.isEmpty() ? null : users.get(0);
+    }
+
+    public int updateUser(long userId, User user) {
+        String sql = "UPDATE users SET name = ?, description = ?, email = ?, password = ?, " +
+                    "data_updated = ? WHERE id = ?";
+        return jdbcTemplate.update(sql,
+                user.getName(),
+                user.getDescription(),
+                user.getEmail(),
+                user.getPassword(),
+                user.getDataUpdated(),  
+                userId);
+    }
+
+    public int updateUserName(long userId, String name) {
+        String sql = "UPDATE users SET name = ?, data_updated = ? WHERE id = ?";
+        return jdbcTemplate.update(sql, 
+                name, 
+                new Timestamp(System.currentTimeMillis()), 
+                userId);
+    }
+
+    public int deleteUser(long userId) {
         String sql = "DELETE FROM users WHERE id = ?";
-        return jdbcTemplate.update(sql, id);
+        return jdbcTemplate.update(sql, userId);
     }
 }
