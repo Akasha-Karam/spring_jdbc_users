@@ -1,0 +1,6 @@
+[INFO] 2025-12-24 16:17:14 - Class: UserRepository - Method: getUserById - Message: Executant consulta: SELECT * FROM users WHERE id = 1
+[INFO] 2025-12-24 16:17:14 - Class: UserRepository - Method: getUserById - Message: Consulta SELECT * FROM users WHERE id = 1 executada correctament. Resultat: no trobat
+[INFO] 2025-12-24 16:17:52 - Class: UserRepository - Method: insertUser - Message: Executant INSERT: INSERT INTO users (name, description, email, password, dataCreated, dataUpdated, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)
+[INFO] 2025-12-24 16:17:52 - Class: UserRepository - Method: insertUser - Message: INSERT executat correctament. Usuari creat amb ID: 1
+[INFO] 2025-12-24 16:18:01 - Class: UserRepository - Method: getUserById - Message: Executant consulta: SELECT * FROM users WHERE id = 1
+[INFO] 2025-12-24 16:18:01 - Class: UserRepository - Method: getUserById - Message: Consulta SELECT * FROM users WHERE id = 1 executada correctament. Resultat: trobat
