@@ -4,28 +4,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.acessdades.ra2.ac1.model.User;
-import com.example.acessdades.ra2.ac1.repository.UserRepository;
+import com.example.acessdades.ra2.ac1.service.UserService;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 
-//Conroler
 @RestController
 @RequestMapping("/api")
 public class UserController {
 
     @Autowired
-    private UserRepository userRepository;
+    private UserService userService;
 
-
-    //Crear usuario
+    // Crear usuario
     @PostMapping("/users")
     public ResponseEntity<String> createUser(@RequestBody User user) {
         try {
-            // Validar campos obligatorios
             if (user.getName() == null || user.getName().isEmpty() ||
                 user.getDescription() == null || user.getDescription().isEmpty() ||
                 user.getEmail() == null || user.getEmail().isEmpty() ||
@@ -33,15 +31,13 @@ public class UserController {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Todos los campos obligatorios deben ser completados: name, description, email, password");
             }
-            
-            // Establecer fechas de creación y actualización
+
             Timestamp currentTime = Timestamp.valueOf(LocalDateTime.now());
             user.setDataCreated(currentTime);
             user.setDataUpdated(currentTime);
-            
-            // Insertar usuario en la base de datos
-            int result = userRepository.insertUser(user);
-            
+
+            int result = userService.createUser(user);
+
             if (result > 0) {
                 return ResponseEntity.status(HttpStatus.CREATED)
                     .body("Usuario creado exitosamente con ID: " + user.getId());
@@ -49,170 +45,206 @@ public class UserController {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error al crear el usuario");
             }
-            
-        } catch (Exception exception) {
-            // Verificar si es error de email duplicado
-            if (exception.getMessage().contains("Duplicate entry") && exception.getMessage().contains("email")) {
+
+        } catch (Exception e) {
+            if (e.getMessage().contains("Duplicate entry") && e.getMessage().contains("email")) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("El email '" + user.getEmail() + "' ya está registrado");
             }
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body("Error al crear usuario: " + exception.getMessage());
+                .body("Error al crear usuario: " + e.getMessage());
         }
     }
 
-    
-    //Obtener los usuarios creados 
+    // Obtener todos los usuarios
     @GetMapping("/users")
     public ResponseEntity<List<User>> getAllUsers() {
         try {
-            List<User> users = userRepository.getAllUsers();
-            
-            // Según especificaciones: retorna null si no hay usuarios
-            // También podríamos retornar lista vacía dependiendo de requerimientos
+            List<User> users = userService.getAllUsers();
             if (users == null || users.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.OK).body(null);
+                return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
             }
-            
             return ResponseEntity.status(HttpStatus.OK).body(users);
-            
-        } catch (Exception exception) {
-            // En caso de error, retornar null como especifica el requerimiento
-            return ResponseEntity.status(HttpStatus.OK).body(null);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
         }
     }
 
-
-    //Buscar usuario por nombre 
+    // Obtener usuario por ID
     @GetMapping("/users/{user_id}")
     public ResponseEntity<User> getUserById(@PathVariable("user_id") long user_id) {
         try {
-            User user = userRepository.getUserById(user_id);
-            
+            User user = userService.getUserById(user_id);
             if (user == null) {
-                // Usuario no encontrado, retornar null como especifican los requerimientos
-                return ResponseEntity.status(HttpStatus.OK).body(null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
-            
             return ResponseEntity.status(HttpStatus.OK).body(user);
-            
-        } catch (Exception exception) {
-            // En caso de error, retornar null
-            return ResponseEntity.status(HttpStatus.OK).body(null);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
         }
     }
 
-
-    //Cambiar usuario nombre  
+    // Actualización completa (PUT)
     @PutMapping("/users/{user_id}")
     public ResponseEntity<String> updateUser(
-            @PathVariable("user_id") long user_id, 
+            @PathVariable("user_id") long user_id,
             @RequestBody User userDetails) {
         try {
-            // Verificar que el usuario existe
-            User existingUser = userRepository.getUserById(user_id);
-            if (existingUser == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("Usuario con ID " + user_id + " no encontrado");
-            }
-            
-            // Validar campos obligatorios
+            User existingUser = userService.getUserById(user_id);
+
             if (userDetails.getName() == null || userDetails.getName().isEmpty() ||
                 userDetails.getDescription() == null || userDetails.getDescription().isEmpty() ||
                 userDetails.getEmail() == null || userDetails.getEmail().isEmpty() ||
                 userDetails.getPassword() == null || userDetails.getPassword().isEmpty()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("Todos los campos obligatorios deben ser completados: name, description, email, password");
+                        .body("Todos los campos obligatorios deben ser completados: name, description, email, password");
             }
-            
-            // Actualizar fecha de modificación
-            userDetails.setDataUpdated(Timestamp.valueOf(LocalDateTime.now()));
-            
-            // Actualizar usuario en la base de datos
-            int result = userRepository.updateUser(user_id, userDetails);
-            
-            if (result > 0) {
+
+            if (existingUser != null) {
+                userDetails.setDataUpdated(Timestamp.valueOf(LocalDateTime.now()));
+                userService.updateUser(user_id, userDetails);
                 return ResponseEntity.status(HttpStatus.OK)
-                    .body("Usuario con ID " + user_id + " actualizado correctamente");
+                        .body("Usuario con ID " + user_id + " actualizado correctamente");
             } else {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error al actualizar el usuario");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Usuario con ID " + user_id + " no encontrado");
             }
-            
-        } catch (Exception exception) {
-            // Verificar si es error de email duplicado
-            if (exception.getMessage().contains("Duplicate entry") && exception.getMessage().contains("email")) {
+
+        } catch (Exception e) {
+            if (e.getMessage().contains("Duplicate entry") && e.getMessage().contains("email")) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("El email '" + userDetails.getEmail() + "' ya está registrado en otro usuario");
+                        .body("El email '" + userDetails.getEmail() + "' ya está registrado en otro usuario");
             }
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body("Error al actualizar usuario: " + exception.getMessage());
+                    .body("Error al actualizar usuario: " + e.getMessage());
         }
     }
 
-    //Cambiar el nombre de usuario 
+    // Actualización parcial: solo name
     @PatchMapping("/users/{user_id}/name")
     public ResponseEntity<User> updateUserName(
-            @PathVariable("user_id") long user_id, 
+            @PathVariable("user_id") long user_id,
             @RequestParam("name") String name) {
         try {
-            // Verificar que el usuario existe
-            User existingUser = userRepository.getUserById(user_id);
+            User existingUser = userService.getUserById(user_id);
             if (existingUser == null) {
-                return ResponseEntity.status(HttpStatus.OK).body(null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
             
-            // Validar que el nombre no sea nulo o vacío
-            if (name == null || name.isEmpty()) {
-                // Retornar el usuario sin cambios si el nombre es inválido
-                return ResponseEntity.status(HttpStatus.OK).body(existingUser);
+            if (name != null && !name.isEmpty()) {
+                existingUser.setName(name);
+                existingUser.setDataUpdated(Timestamp.valueOf(LocalDateTime.now()));
+                userService.updateUserName(user_id, name);
+                return ResponseEntity.status(HttpStatus.OK).body(userService.getUserById(user_id));
             }
-            
-            // Actualizar solo el nombre y la fecha de modificación
-            existingUser.setName(name);
-            existingUser.setDataUpdated(Timestamp.valueOf(LocalDateTime.now()));
-            
-            // Actualizar en la base de datos
-            int result = userRepository.updateUserName(user_id, name);
-            
-            if (result > 0) {
-                // Obtener el usuario actualizado para retornarlo
-                User updatedUser = userRepository.getUserById(user_id);
-                return ResponseEntity.status(HttpStatus.OK).body(updatedUser);
-            } else {
-                return ResponseEntity.status(HttpStatus.OK).body(existingUser);
-            }
-            
-        } catch (Exception exception) {
-            // En caso de error, retornar null
-            return ResponseEntity.status(HttpStatus.OK).body(null);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
         }
     }
 
-    //Eliminar usuario 
+    // Eliminar usuario
     @DeleteMapping("/users/{user_id}")
     public ResponseEntity<String> deleteUser(@PathVariable("user_id") long user_id) {
         try {
-            // Verificar que el usuario existe
-            User existingUser = userRepository.getUserById(user_id);
-            if (existingUser == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("Usuario con ID " + user_id + " no encontrado");
-            }
-            
-            int result = userRepository.deleteUser(user_id);
-            
-            if (result > 0) {
+            User existingUser = userService.getUserById(user_id);
+            if (existingUser != null) {
+                userService.deleteUser(user_id);
                 return ResponseEntity.status(HttpStatus.OK)
-                    .body("Usuario con ID " + user_id + " eliminado correctamente");
+                        .body("Usuario con ID " + user_id + " eliminado correctamente");
             } else {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error al eliminar el usuario");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Usuario con ID " + user_id + " no encontrado");
             }
-            
-        } catch (Exception exception) {
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error al eliminar usuario: " + e.getMessage());
+        }
+    }
+
+    // Endpoint para subir imagen de usuario
+    @PostMapping("/users/{user_id}/image")
+    public ResponseEntity<String> uploadImage(
+            @PathVariable("user_id") long user_id, 
+            @RequestParam("imageFile") MultipartFile imageFile) {
+        
+        if (imageFile == null || imageFile.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body("Error al eliminar usuario: " + exception.getMessage());
+                    .body("El archivo de imagen no puede estar vacío");
+        }
+        
+        // Verificar que sea una imagen JPG
+        String contentType = imageFile.getContentType();
+        String originalFilename = imageFile.getOriginalFilename();
+        if (contentType == null || 
+            (!contentType.equals("image/jpeg") && !contentType.equals("image/jpg")) ||
+            (originalFilename != null && !originalFilename.toLowerCase().endsWith(".jpg") && 
+             !originalFilename.toLowerCase().endsWith(".jpeg"))) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Solo se permiten archivos de imagen JPG/JPEG");
+        }
+        
+        try {
+            String imageUrl = userService.saveUserImage(user_id, imageFile);
+            return ResponseEntity.ok(imageUrl);
+        } catch (Exception e) {
+            if (e.getMessage().contains("Usuario no encontrado")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(e.getMessage());
+            }
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Error al subir la imagen: " + e.getMessage());
+        }
+    }
+
+    // Endpoint para carga masiva desde CSV
+    @PostMapping("/users/upload-csv")
+    public ResponseEntity<String> uploadCsv(@RequestParam("csvFile") MultipartFile csvFile) {
+        if (csvFile == null || csvFile.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("El archivo CSV no puede estar vacío");
+        }
+        
+        // Verificar que sea un archivo CSV
+        String originalFilename = csvFile.getOriginalFilename();
+        if (originalFilename != null && !originalFilename.toLowerCase().endsWith(".csv")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Solo se permiten archivos CSV");
+        }
+        
+        try {
+            int totalRecords = userService.saveUserCsv(csvFile);
+            return ResponseEntity.ok("Número total de registros añadidos a la base de datos: " + totalRecords);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error al procesar el archivo CSV: " + e.getMessage());
+        }
+    }
+
+    // Endpoint para carga masiva desde JSON
+    @PostMapping("/users/upload-json")
+    public ResponseEntity<String> uploadJson(@RequestParam("jsonFile") MultipartFile jsonFile) {
+        if (jsonFile == null || jsonFile.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("El archivo JSON no puede estar vacío");
+        }
+        
+        // Verificar que sea un archivo JSON
+        String originalFilename = jsonFile.getOriginalFilename();
+        if (originalFilename != null && !originalFilename.toLowerCase().endsWith(".json")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Solo se permiten archivos JSON");
+        }
+        
+        try {
+            int totalRecords = userService.saveUserJson(jsonFile);
+            return ResponseEntity.ok("Número total de registros añadidos a la base de datos: " + totalRecords);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Error en el formato del JSON: " + e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error al procesar el archivo JSON: " + e.getMessage());
         }
     }
 }
