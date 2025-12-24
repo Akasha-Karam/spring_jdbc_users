@@ -12,7 +12,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.List;
 
-
 @Repository
 public class UserRepository {
 
@@ -28,22 +27,24 @@ public class UserRepository {
             user.setDescription(rs.getString("description"));
             user.setEmail(rs.getString("email"));
             user.setPassword(rs.getString("password"));
-            user.setUltimAcces(rs.getTimestamp("ultim_acces"));  
-            user.setDataCreated(rs.getTimestamp("data_created"));  
-            user.setDataUpdated(rs.getTimestamp("data_updated"));  
+            user.setUltimAcces(rs.getTimestamp("ultimAcces"));  // Cambiado: sin guión bajo
+            user.setDataCreated(rs.getTimestamp("dataCreated"));  // Cambiado: sin guión bajo
+            user.setDataUpdated(rs.getTimestamp("dataUpdated"));  // Cambiado: sin guión bajo
+            user.setImage_path(rs.getString("image_path"));
             return user;
         }
     }
 
     public int insertUser(User user) {
-        String sql = "INSERT INTO users (name, description, email, password, data_created, data_updated) VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO users (name, description, email, password, dataCreated, dataUpdated, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)";  // Cambiado
         return jdbcTemplate.update(sql,
                 user.getName(),
                 user.getDescription(),
                 user.getEmail(),
                 user.getPassword(),
                 user.getDataCreated(),
-                user.getDataUpdated());
+                user.getDataUpdated(),
+                user.getImage_path());
     }
 
     public List<User> getAllUsers() {
@@ -60,18 +61,19 @@ public class UserRepository {
 
     public int updateUser(long userId, User user) {
         String sql = "UPDATE users SET name = ?, description = ?, email = ?, password = ?, " +
-                    "data_updated = ? WHERE id = ?";
+                    "dataUpdated = ?, image_path = ? WHERE id = ?";  // Cambiado
         return jdbcTemplate.update(sql,
                 user.getName(),
                 user.getDescription(),
                 user.getEmail(),
                 user.getPassword(),
-                user.getDataUpdated(),  
+                user.getDataUpdated(),
+                user.getImage_path(),
                 userId);
     }
 
     public int updateUserName(long userId, String name) {
-        String sql = "UPDATE users SET name = ?, data_updated = ? WHERE id = ?";
+        String sql = "UPDATE users SET name = ?, dataUpdated = ? WHERE id = ?";  // Cambiado
         return jdbcTemplate.update(sql, 
                 name, 
                 new Timestamp(System.currentTimeMillis()), 
@@ -81,5 +83,13 @@ public class UserRepository {
     public int deleteUser(long userId) {
         String sql = "DELETE FROM users WHERE id = ?";
         return jdbcTemplate.update(sql, userId);
+    }
+
+    public int updateImagePath(long userId, String imagePath) {
+        String sql = "UPDATE users SET image_path = ?, dataUpdated = ? WHERE id = ?";  // Cambiado
+        return jdbcTemplate.update(sql, 
+                imagePath, 
+                new Timestamp(System.currentTimeMillis()), 
+                userId);
     }
 }
